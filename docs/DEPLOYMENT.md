@@ -141,6 +141,7 @@ foreach ($asset in $assets) {
 - Health endpoint：`/api/v1/health`。部署後可確認 HTTP 200 與 JSON 的 `ready` 為 `true`；若 plugin 初始化失敗，response 會列出非敏感的 `tools` 狀態並將 readiness 設為 `false`。
 - OAuth callback：`/api/v1/auth/callback`。
 - `data/` 包含加密憑證、session、帳號工作狀態、runtime 設定與兩個 YouTube 配額 ledger。服務重建或搬遷時必須保留整個 volume。
+- 容器預設以 `root` 進入 `backend.app.docker_entrypoint`，於啟動階段自動將 `/app/data`（或 `TOOLBOX_DATA_DIR`）內非符號連結檔案與目錄的擁有權調整為非特權使用者 `app`（`10001:10001`）後再永久降權執行 `uvicorn`，讓先前版本以 `root` 建立的 `./data/.secrets.json` 等檔案可直接升級。若您以 `--user` 或 Compose `user:` 直接指定非 `root` UID 啟動，請先於主機端確保 `./data` 可由該 UID/GID 讀寫（例如 `chown -R 10001:10001 ./data`）。
 - 不要提交 `.env`、`data/` 或任何 client secret。修改 `.env` 後要重新建立或重啟容器。
 - 正式環境若遇到 `409 stale_preview`，請讓使用者重新讀取並確認完整預覽；不要在 proxy 或 client 層自動重送寫入請求。
 - API 錯誤的公開格式固定為 `detail.code`、`detail.message`、`detail.retryable`、`detail.field_errors`；不要把 provider 原始錯誤 body 寫入 response 或 log。

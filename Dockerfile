@@ -60,15 +60,15 @@ COPY backend/ ./backend/
 ARG APP_COMMIT_SHA=development
 ENV APP_COMMIT_SHA=${APP_COMMIT_SHA}
 
-# Run as non-root user; /app/data must be writable (mount a persistent volume)
+# Create non-root runtime user; entrypoint repairs bind-mounted /app/data ownership and drops to app (10001:10001)
 RUN groupadd --system --gid 10001 app \
     && useradd --system --uid 10001 --gid app --home-dir /app app \
     && chown -R app:app /app/data
-USER app
 
 EXPOSE 8000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
     CMD ["python", "-c", "import os,urllib.parse,urllib.request;hosts=[h.strip() for h in os.environ.get('TRUSTED_HOSTS','').split(',') if h.strip()];host=hosts[0] if hosts else (urllib.parse.urlparse(os.environ.get('PUBLIC_BASE_URL','')).hostname or '127.0.0.1');host='health.'+host[2:] if host.startswith('*.') else ('127.0.0.1' if host=='*' else host);req=urllib.request.Request('http://127.0.0.1:%s/api/v1/health' % os.environ.get('PORT','8000'), headers={'Host': host});urllib.request.urlopen(req, timeout=3)"]
 
+ENTRYPOINT ["python", "-m", "backend.app.docker_entrypoint"]
 CMD ["sh", "-c", "exec uvicorn backend.app.main:app --host \"${BIND_HOST}\" --port \"${PORT}\" --workers 1"]
