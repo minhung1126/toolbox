@@ -1,4 +1,6 @@
 import { api } from '../../../services/api';
+import { normalizeSpreadsheetInput } from '../../sheets/model/spreadsheetInput';
+import { normalizeYoutubePlaylistInput } from '../model/playlistInput';
 import type {
   YoutubeBatchApi,
   YoutubeBatchPreviewResponse,
@@ -178,7 +180,17 @@ const client: YoutubeBatchApi = {
     return parseDraftSettings(await api.getYoutubeDraftSettings());
   },
   async updateDraftSettings(videoType, config) {
-    return parseDraftUpdate(await api.updateYoutubeDraftSettings(videoType, config), videoType, config);
+    const rawPlaylist = String(config.playlist_id ?? '').trim();
+    const normalizedConfig: YoutubeDraftConfig = {
+      ...config,
+      spreadsheet_id: normalizeSpreadsheetInput(config.spreadsheet_id),
+      playlist_id: normalizeYoutubePlaylistInput(rawPlaylist) || rawPlaylist,
+    };
+    return parseDraftUpdate(
+      await api.updateYoutubeDraftSettings(videoType, normalizedConfig),
+      videoType,
+      normalizedConfig
+    );
   },
   updatePlaylist: (request) => youtubeSettingsApi.updatePlaylist(request),
   getRandomMemberPreview: (spreadsheetUrlOrId, worksheetName, team, columns) =>

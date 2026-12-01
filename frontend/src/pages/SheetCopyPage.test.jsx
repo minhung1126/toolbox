@@ -19,8 +19,9 @@ vi.mock('../features/sheets/api/sheetsCopyApi', () => ({
 }));
 
 vi.mock('../components/SheetDataSourcePanel', () => ({
-  default: ({ onRefresh, onWorksheetChange }) => (
+  default: ({ spreadsheetId, onSpreadsheetIdChange, onRefresh, onWorksheetChange }) => (
     <div data-testid="sheet-source">
+      <input aria-label="MockSpreadsheet" value={spreadsheetId || ''} onChange={onSpreadsheetIdChange} />
       {onRefresh && (
         <button type="button" onClick={onRefresh}>
           MockRefresh
@@ -140,6 +141,45 @@ describe('SheetCopyPage work-state persistence', () => {
       query: 'hydrated query',
       autoCollapse: false,
     });
+  });
+
+  it('normalizes spreadsheet URLs to bare IDs in display, refresh, and work-state persistence', async () => {
+    sheetsCopyApi.getSpreadsheetMetadata.mockResolvedValue({
+      spreadsheet_id: 'sheet-url-1',
+      spreadsheet_title: '測試工作簿',
+      worksheets: [],
+    });
+
+    renderPage({
+      sheet_copy: {
+        spreadsheetId: 'https://docs.google.com/spreadsheets/d/sheet-url-1/edit?gid=0',
+      },
+    });
+
+    const input = screen.getByLabelText('MockSpreadsheet');
+    expect(input).toHaveValue('sheet-url-1');
+
+    fireEvent.change(input, {
+      target: { value: 'https://docs.google.com/spreadsheets/d/sheet-url-2/edit#gid=0' },
+    });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(450);
+    });
+
+    expect(api.updateWorkState).toHaveBeenLastCalledWith(
+      'sheet_copy',
+      expect.objectContaining({ spreadsheetId: 'sheet-url-2' })
+    );
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'MockRefresh' }));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(sheetsCopyApi.getSpreadsheetMetadata).toHaveBeenCalledWith('sheet-url-2');
+    expect(input).toHaveValue('sheet-url-2');
   });
 });
 

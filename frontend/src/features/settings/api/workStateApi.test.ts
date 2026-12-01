@@ -61,4 +61,20 @@ describe('workStateApi', () => {
       '帳號工作狀態寫入結果不一致'
     );
   });
+
+  it('normalizes sheet_copy spreadsheetId URLs to bare IDs before sending and confirming', async () => {
+    const response = { version: 1 as const, state: { sheet_copy: { spreadsheetId: 'sheet-123', query: 'x' } } };
+    vi.mocked(api.updateWorkState).mockResolvedValueOnce(response);
+
+    await expect(
+      workStateApi.update('sheet_copy', {
+        spreadsheetId: 'https://docs.google.com/spreadsheets/d/sheet-123/edit?gid=0',
+        query: 'x',
+      })
+    ).resolves.toBe(response);
+    expect(api.updateWorkState).toHaveBeenCalledWith('sheet_copy', {
+      spreadsheetId: 'sheet-123',
+      query: 'x',
+    });
+  });
 });

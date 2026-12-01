@@ -1,4 +1,5 @@
 import { api } from '../../../services/api';
+import { normalizeSpreadsheetInput } from '../model/spreadsheetInput';
 import type {
   SheetsSettingsApi,
   SheetsAuthUrlResponse,
@@ -53,7 +54,10 @@ export const sheetsSettingsApi: SheetsSettingsApi = {
     );
   },
   async updateSettings(settings) {
-    const normalizedSettings = { ...settings, default_spreadsheet_id: settings.default_spreadsheet_id.trim() };
+    const normalizedSettings = {
+      ...settings,
+      default_spreadsheet_id: normalizeSpreadsheetInput(settings.default_spreadsheet_id),
+    };
     return requireResponse<SharedSheetSettingsUpdateResponse>(
       await api.updateSharedSettings(normalizedSettings),
       (value) =>

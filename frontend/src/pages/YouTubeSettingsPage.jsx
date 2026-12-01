@@ -25,8 +25,9 @@ function mutationFailureMessage(error, action = '儲存') {
 }
 
 export function initialSettings(defaultPlaylistId, quotaLimit, quotaBuffer) {
+  const rawPlaylist = String(defaultPlaylistId || '').trim();
   return {
-    playlistId: defaultPlaylistId || '',
+    playlistId: normalizeYoutubePlaylistInput(rawPlaylist) || rawPlaylist,
     quotaLimit: quotaLimit ?? 10000,
     quotaBuffer: quotaBuffer ?? 1000,
   };
@@ -146,7 +147,9 @@ export default function YouTubeSettingsPage({
       await youtubeSettingsApi.updatePlaylist({ playlistId: normalized });
       confirmedPlaylistIdRef.current = normalized;
     },
-    onSuccess: async (_nextValue, { notify } = {}) => {
+    onSuccess: async (nextValue, { notify } = {}) => {
+      const normalized = normalizeYoutubePlaylistInput(nextValue);
+      setPlaylistId((current) => (current === nextValue ? normalized : current));
       const refreshed = await refreshAfterConfirmedWrite({ settings: true });
       setPlaylistAutosaveStatus('saved');
       if (notify) {

@@ -20,6 +20,7 @@ import { readSharedTeamPersonFilter } from '../../../utils/teamPersonFilterStora
 import { sortVideosByUploadTime } from '../../../utils/videoOrder';
 import { getYoutubeAuthorizationFingerprint, youtubeIsConnected, youtubePreferredUiSlot } from '../model/routing';
 import { legacyPersonKey, parsePersonKey, personKey } from '../../sheets/model/personOptions';
+import { normalizeSpreadsheetInput } from '../../sheets/model/spreadsheetInput';
 import {
   DEFAULT_COLUMNS,
   getBatchPreviewStatus,
@@ -150,7 +151,7 @@ export function useBatchUpdateWorkflow({
   const latestWorkflowState = useRef(state);
   latestWorkflowState.current = state;
 
-  const sourceStale = spreadsheetId.trim() !== appliedSpreadsheetId.trim();
+  const sourceStale = normalizeSpreadsheetInput(spreadsheetId) !== normalizeSpreadsheetInput(appliedSpreadsheetId);
   const teamPersonFilter = useTeamPersonFilter({
     source: appliedSpreadsheetId,
     worksheetName,
@@ -578,15 +579,16 @@ export function useBatchUpdateWorkflow({
         latest.estimateLoading
       )
         return;
-      const nextSource = spreadsheetId.trim();
+      const nextSource = normalizeSpreadsheetInput(spreadsheetId);
       if (!nextSource) {
         if (showToast) toast.warning('請先填寫主要試算表 ID / URL');
         return;
       }
+      if (nextSource !== spreadsheetId) setSpreadsheetId(nextSource);
       const requestId = sheetRequestRef.current + 1;
       sheetRequestRef.current = requestId;
       sourceReadInFlightRef.current = true;
-      const sourceChanged = nextSource !== appliedSpreadsheetId.trim();
+      const sourceChanged = nextSource !== normalizeSpreadsheetInput(appliedSpreadsheetId);
       setLoadingSheet(true);
       setErrorMsg(null);
       setSourceError('');
@@ -637,6 +639,7 @@ export function useBatchUpdateWorkflow({
       setSourceError,
       setSourceReady,
       setSourceRevision,
+      setSpreadsheetId,
       setWorksheetName,
       setWorksheets,
       spreadsheetId,
@@ -659,7 +662,9 @@ export function useBatchUpdateWorkflow({
     setSpreadsheetId(nextValue);
     setLoadingSheet(false);
     clearConfigSaveError();
-    if (nextValue.trim() !== appliedSpreadsheetId.trim()) invalidateLoadedVideos();
+    if (normalizeSpreadsheetInput(nextValue) !== normalizeSpreadsheetInput(appliedSpreadsheetId)) {
+      invalidateLoadedVideos();
+    }
     setSourceError('');
     scheduleDraftSave({ spreadsheetId: nextValue });
   };

@@ -112,4 +112,14 @@ describe('youtubeSettingsApi', () => {
     expect(isAmbiguousYoutubeSettingsMutation({ status: 503 })).toBe(true);
     expect(isAmbiguousYoutubeSettingsMutation({ status: 400 })).toBe(false);
   });
+
+  it('normalizes playlist URLs to bare IDs before sending and confirming', async () => {
+    const response = { status: 'success' as const, default_playlist_id: 'PL_123' };
+    vi.mocked(api.updateYoutubePlaylist).mockResolvedValueOnce(response);
+
+    await expect(
+      youtubeSettingsApi.updatePlaylist({ playlistId: 'https://www.youtube.com/playlist?list=PL_123' })
+    ).resolves.toEqual(response);
+    expect(api.updateYoutubePlaylist).toHaveBeenCalledWith({ playlistId: 'PL_123' });
+  });
 });

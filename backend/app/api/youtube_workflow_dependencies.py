@@ -31,7 +31,7 @@ from backend.app.core.preview import (
     verify_preview_token,
 )
 from backend.app.core.youtube_context import YouTubeRequestContext
-from backend.app.core.youtube_input import normalize_playlist_id
+from backend.app.core.youtube_input import normalize_playlist_id, normalize_spreadsheet_id
 from backend.app.core.youtube_routing import choose_youtube_slot
 from backend.app.services.provider_errors import map_youtube_error
 from backend.app.services.sheets_service import (
@@ -188,7 +188,9 @@ def _validate_batch_inputs(
     get_setting = get_setting or get_account_setting
     normalize = normalize or normalize_text
     make_http_error = make_http_error or http_error
-    spreadsheet_id = (payload.spreadsheet_url_or_id or get_setting(owner_sub, "default_spreadsheet_id", "")).strip()
+    spreadsheet_id = normalize_spreadsheet_id(
+        payload.spreadsheet_url_or_id or get_setting(owner_sub, "default_spreadsheet_id", "")
+    )
     if not spreadsheet_id:
         raise make_http_error(400, "spreadsheet_required", "請提供試算表 ID 或網址。")
     title_column = normalize(payload.title_column)

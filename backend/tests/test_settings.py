@@ -239,3 +239,46 @@ def test_sheet_copy_work_state_spreadsheet_url_is_persisted_as_id(monkeypatch):
     )
 
     assert updates == [{"spreadsheetId": "1AbC-dEf_123", "query": "x"}]
+
+
+def test_get_shared_settings_normalizes_legacy_spreadsheet_url(monkeypatch):
+    monkeypatch.setattr(settings_api, "get_account_setting", lambda owner, key, default="": SHEET_URL)
+
+    assert settings_api.get_shared_settings(SimpleNamespace(), "google-user") == {
+        "default_spreadsheet_id": "1AbC-dEf_123"
+    }
+
+
+def test_get_work_state_normalizes_legacy_sheet_copy_spreadsheet_url(monkeypatch):
+    monkeypatch.setattr(
+        settings_api,
+        "get_account_work_state",
+        lambda owner: {"sheet_copy": {"spreadsheetId": SHEET_URL, "query": "x"}},
+    )
+
+    assert settings_api.get_work_state(SimpleNamespace(), "google-user") == {
+        "version": 1,
+        "state": {"sheet_copy": {"spreadsheetId": "1AbC-dEf_123", "query": "x"}},
+    }
+
+
+def test_update_youtube_draft_settings_normalizes_carried_over_playlist_url(monkeypatch):
+    updates = []
+    monkeypatch.setattr(
+        settings_api,
+        "get_account_setting",
+        lambda owner, key, default="": {"playlist_id": "https://www.youtube.com/playlist?list=PL_legacy"},
+    )
+    monkeypatch.setattr(settings_api, "set_account_setting", lambda owner, key, value: updates.append((key, value)))
+
+    result = settings_api.update_youtube_draft_settings(
+        settings_api.YouTubeDraftConfigUpdateModel(
+            video_type="Video",
+            config={"spreadsheet_id": SHEET_URL, "playlist_id": "", "worksheet_name": "Sheet1"},
+        ),
+        SimpleNamespace(),
+        "google-user",
+    )
+
+    assert result["config"]["playlist_id"] == "PL_legacy"
+    assert updates[0][1]["playlist_id"] == "PL_legacy"

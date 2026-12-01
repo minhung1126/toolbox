@@ -54,4 +54,33 @@ describe('SourceLinkInput', () => {
     fireEvent.blur(screen.getByRole('textbox'));
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ target: { value: 'PL789' } }));
   });
+
+  it('displays bare IDs in readOnly mode, ignores disabled paste/blur, and preserves published /d/e/ URLs', () => {
+    const publishedUrl = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vabc/pubhtml';
+    expect(resourceIdFromValue(publishedUrl, 'spreadsheet')).toBe(publishedUrl);
+
+    const onChange = vi.fn();
+    const { rerender } = render(
+      <SourceLinkInput value="https://www.youtube.com/playlist?list=PL789" sourceType="youtube-playlist" readOnly />
+    );
+    expect(screen.getByRole('textbox')).toHaveValue('PL789');
+    expect(screen.getByRole('link', { name: '開啟資料來源' })).toHaveAttribute(
+      'href',
+      'https://www.youtube.com/playlist?list=PL789'
+    );
+
+    rerender(
+      <SourceLinkInput
+        value="https://docs.google.com/spreadsheets/d/sheet-123/edit"
+        onChange={onChange}
+        sourceType="spreadsheet"
+        disabled
+      />
+    );
+    fireEvent.paste(screen.getByRole('textbox'), {
+      clipboardData: { getData: () => 'https://docs.google.com/spreadsheets/d/sheet-456/edit' },
+    });
+    fireEvent.blur(screen.getByRole('textbox'));
+    expect(onChange).not.toHaveBeenCalled();
+  });
 });

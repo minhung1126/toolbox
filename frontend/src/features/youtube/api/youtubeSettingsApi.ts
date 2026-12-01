@@ -1,4 +1,5 @@
 import { api } from '../../../services/api';
+import { normalizeYoutubePlaylistInput } from '../model/playlistInput';
 import type {
   YoutubeActivateResponse,
   YoutubeAuthUrlResponse,
@@ -59,9 +60,12 @@ function parseAuthUrl(value: unknown): YoutubeAuthUrlResponse {
 
 export const youtubeSettingsApi: YoutubeSettingsApi = {
   async updatePlaylist(request) {
+    const raw = String(request.playlistId ?? '').trim();
+    const normalized = normalizeYoutubePlaylistInput(raw);
+    const nextPlaylistId = raw && !normalized ? raw : normalized;
     return requireResponse<YoutubePlaylistSettingsResponse>(
-      await api.updateYoutubePlaylist(request),
-      (record) => record.status === 'success' && record.default_playlist_id === request.playlistId
+      await api.updateYoutubePlaylist({ ...request, playlistId: nextPlaylistId }),
+      (record) => record.status === 'success' && record.default_playlist_id === nextPlaylistId
     );
   },
   async updateSlotConfig(slot, patch) {

@@ -12,8 +12,10 @@ import VideoThumbnail from '../components/VideoThumbnail';
 import SheetDataSourcePanel from '../components/SheetDataSourcePanel';
 import SourceLinkInput from '../components/SourceLinkInput';
 import { personLabel } from '../features/sheets/model/personOptions';
+import { normalizeSpreadsheetInput } from '../features/sheets/model/spreadsheetInput';
 import TeamPersonFilterPanel from '../components/TeamPersonFilterPanel';
 import { YOUTUBE_COPY, formatVideoCount, formatVideoId } from '../utils/youtubeCopy';
+import { normalizeYoutubePlaylistInput } from '../features/youtube/model/playlistInput';
 import { youtubeRoutingReasonLabel } from '../features/youtube/model/routing';
 import {
   AlertCircle,
@@ -168,8 +170,8 @@ function BatchUpdateEditor({ sysSettings, authUser, onSharedFilterSaved, videoTy
   const stagedPath = videoType === 'Shorts' ? PATHS.youtubeShortsStaging : PATHS.youtubeVideoStaging;
   const source = useMemo(
     () => ({
-      spreadsheet_url_or_id: spreadsheetId.trim(),
-      playlist_id: playlistId,
+      spreadsheet_url_or_id: normalizeSpreadsheetInput(spreadsheetId),
+      playlist_id: normalizeYoutubePlaylistInput(playlistId) || playlistId.trim(),
       video_type: videoType,
       worksheet_name: worksheetName,
       title_column: titleColumn,

@@ -3,6 +3,7 @@ import { CheckCircle2, FileSpreadsheet, Key, RefreshCw, XCircle } from 'lucide-r
 import SourceLinkInput from './SourceLinkInput';
 import { EmptyState, StatusMessage } from './StatusMessage';
 import { sheetsSettingsApi } from '../features/sheets/api/sheetsSettingsApi';
+import { normalizeSpreadsheetInput } from '../features/sheets/model/spreadsheetInput';
 import { saveOAuthReturnPath } from '../utils/authReturnPath';
 import { useToast } from './Toast';
 
@@ -55,7 +56,7 @@ export default function SheetDataSourcePanel({
             setExpanded((value) => !value);
           }}
         >
-          來源：{worksheetName || '尚未設定'} · {summary || spreadsheetId} · 修改來源設定
+          來源：{worksheetName || '尚未設定'} · {summary || normalizeSpreadsheetInput(spreadsheetId)} · 修改來源設定
         </summary>
         <div className="filter-panel-header">
           <div className="filter-panel-heading-group filter-panel-source-heading">

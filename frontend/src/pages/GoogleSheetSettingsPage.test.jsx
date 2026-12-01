@@ -50,7 +50,7 @@ describe('GoogleSheetSettingsPage autosave lifecycle', () => {
     );
   });
 
-  it('saves a pasted source without surrounding whitespace', async () => {
+  it('normalizes a pasted source URL to bare ID and displays the bare ID after save', async () => {
     renderPage();
     fireEvent.change(screen.getByLabelText(/預設 Google Sheet 網址或 Spreadsheet ID/), {
       target: { value: '  https://docs.google.com/spreadsheets/d/sheet-1/edit  ' },
@@ -63,8 +63,9 @@ describe('GoogleSheetSettingsPage autosave lifecycle', () => {
     });
 
     expect(sheetsSettingsApi.updateSettings).toHaveBeenCalledWith({
-      default_spreadsheet_id: 'https://docs.google.com/spreadsheets/d/sheet-1/edit',
+      default_spreadsheet_id: 'sheet-1',
     });
+    expect(screen.getByLabelText(/預設 Google Sheet 網址或 Spreadsheet ID/)).toHaveValue('sheet-1');
     expect(screen.getByText('目前帳號的 Google Sheet 設定已自動儲存。')).toBeInTheDocument();
     expect(screen.queryByText('自動儲存失敗')).not.toBeInTheDocument();
   });
