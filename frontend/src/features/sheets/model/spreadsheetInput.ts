@@ -1,4 +1,4 @@
-const INVISIBLE_CHARS = /[\u200b\u200c\u200d\u2060\ufeff]/g;
+const INVISIBLE_CHARS = /\u200b|\u200c|\u200d|\u2060|\ufeff/g;
 const SPREADSHEET_URL_ID = /\/d\/(?!e\/)([0-9a-zA-Z_-]+)/;
 
 /** Extract a Google Sheets spreadsheet ID from a URL, or return the trimmed value unchanged. */
