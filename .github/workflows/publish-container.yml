@@ -7,15 +7,15 @@ on:
     paths:
       - Dockerfile
       - .dockerignore
-      - backend/**
+      - backend/app/**
+      - backend/requirements.txt
       - frontend/**
-      - pyproject.toml
-      - docker-compose.yml
-      - .env.example
-      - README.md
-      - docs/**
-      - .github/workflows/validate-container.yml
-      - .github/workflows/publish-container.yml
+      - '!frontend/e2e/**'
+      - '!frontend/playwright*.config.ts'
+      - '!frontend/vitest.config.js'
+      - '!frontend/src/test/**'
+      - '!frontend/src/**/*.test.*'
+      - '!frontend/src/**/*.spec.*'
   workflow_dispatch:
     inputs:
       skip_tests:
@@ -48,6 +48,7 @@ jobs:
       (github.event_name == 'workflow_dispatch' && inputs.skip_tests && needs.validate.result == 'skipped')) }}
     needs: validate
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: write
       packages: write
