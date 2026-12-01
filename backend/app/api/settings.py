@@ -376,7 +376,8 @@ def update_youtube_draft_settings(
     # callers must use the account-level default_playlist_id at execution time.
     previous = get_account_setting(owner_sub, key, {})
     if not value.get("playlist_id") and isinstance(previous, dict) and previous.get("playlist_id"):
-        value["playlist_id"] = previous["playlist_id"]
+        prev_playlist = str(previous["playlist_id"]).strip()
+        value["playlist_id"] = normalize_playlist_id(prev_playlist) or prev_playlist
     set_account_setting(owner_sub, key, value)
     logger.info("Account-scoped YouTube %s draft settings updated", payload.video_type)
     return {"status": "success", "video_type": payload.video_type, "config": value}
@@ -405,17 +406,26 @@ def update_team_person_filter(
     return {"configured": True, **value}
 
 
+def _normalize_work_state_entry(key: str, value: Dict[str, Any]) -> Dict[str, Any]:
+    if key == "sheet_copy" and isinstance(value.get("spreadsheetId"), str):
+        return {**value, "spreadsheetId": normalize_spreadsheet_id(value["spreadsheetId"])}
+    return value
+
+
+def _normalize_work_state_map(state: Dict[str, Any]) -> Dict[str, Any]:
+    sheet_copy = state.get("sheet_copy")
+    if isinstance(sheet_copy, dict) and isinstance(sheet_copy.get("spreadsheetId"), str):
+        return {**state, "sheet_copy": _normalize_work_state_entry("sheet_copy", sheet_copy)}
+    return state
+
+
 @router.get("/work-state")
 def get_work_state(
     creds: Credentials = Depends(require_login_credentials),
     owner_sub: str = Depends(require_account_subject),
 ):
     del creds
-    state = get_account_work_state(owner_sub)
-    sheet_copy = state.get("sheet_copy")
-    if isinstance(sheet_copy, dict) and isinstance(sheet_copy.get("spreadsheetId"), str):
-        state["sheet_copy"] = {**sheet_copy, "spreadsheetId": normalize_spreadsheet_id(sheet_copy["spreadsheetId"])}
-    return {"version": 1, "state": state}
+    return {"version": 1, "state": _normalize_work_state_map(get_account_work_state(owner_sub))}
 
 
 @router.put("/work-state")
@@ -425,11 +435,9 @@ def update_work_state(
     owner_sub: str = Depends(require_account_subject),
 ):
     del creds
-    value = payload.value
-    if payload.key == "sheet_copy" and isinstance(value.get("spreadsheetId"), str):
-        value = {**value, "spreadsheetId": normalize_spreadsheet_id(value["spreadsheetId"])}
+    value = _normalize_work_state_entry(payload.key, payload.value)
     try:
         state = update_account_work_state(owner_sub, payload.key, value)
     except ValueError as exc:
         raise http_error(422, "invalid_work_state", "工作狀態資料不正確，請重新整理後再試。") from exc
-    return {"version": 1, "state": state}
+    return {"version": 1, "state": _normalize_work_state_map(state)}

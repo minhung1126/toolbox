@@ -1,4 +1,6 @@
 import { parsePersonKey, personLabel } from '../features/sheets/model/personOptions';
+import { normalizeSpreadsheetInput } from '../features/sheets/model/spreadsheetInput';
+import { normalizeYoutubePlaylistInput } from '../features/youtube/model/playlistInput';
 import { normalizeTeamPersonFilter } from './teamPersonFilterStorage';
 
 export const DEFAULT_COLUMNS = {
@@ -26,11 +28,14 @@ export function normalizeConfig(raw, defaults, sysSettings, sharedFilter) {
           selectedPeople: raw?.selectedPeople || raw?.selected_people || [],
         }
   );
+  const rawPlaylist = String(sysSettings.default_playlist_id || raw?.playlistId || raw?.playlist_id || '').trim();
   return {
-    spreadsheetId: raw?.spreadsheetId || raw?.spreadsheet_id || sysSettings.default_spreadsheet_id || '',
+    spreadsheetId: normalizeSpreadsheetInput(
+      raw?.spreadsheetId || raw?.spreadsheet_id || sysSettings.default_spreadsheet_id || ''
+    ),
     // Playlist overrides from older draft configs remain readable for
     // migration, but the account-level shared To-Post setting wins.
-    playlistId: sysSettings.default_playlist_id || raw?.playlistId || raw?.playlist_id || '',
+    playlistId: normalizeYoutubePlaylistInput(rawPlaylist) || rawPlaylist,
     worksheetName: raw?.worksheetName || raw?.worksheet_name || defaults.worksheet,
     titleColumn: raw?.titleColumn || raw?.title_column || defaults.title,
     descriptionColumn: raw?.descriptionColumn || raw?.description_column || defaults.description,

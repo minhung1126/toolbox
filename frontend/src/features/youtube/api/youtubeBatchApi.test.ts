@@ -130,4 +130,25 @@ describe('youtubeBatchApi', () => {
     vi.mocked(api.batchUpdateMetadata).mockResolvedValueOnce({ ...result, succeeded_count: 0 } as never);
     await expect(youtubeBatchApi.updateMetadata(updateRequest)).rejects.toThrow('批次更新結果計數不一致。');
   });
+
+  it('normalizes spreadsheet and playlist URLs before saving draft settings and accepts bare ID confirmation', async () => {
+    const normalizedConfig = {
+      spreadsheet_id: 'sheet-1',
+      playlist_id: 'PL_123',
+      worksheet_name: 'Videos',
+      title_column: 'Title',
+      description_column: 'Description',
+    };
+    const saved = { status: 'success', video_type: 'Video', config: normalizedConfig };
+    vi.mocked(api.updateYoutubeDraftSettings).mockResolvedValueOnce(saved);
+
+    await expect(
+      youtubeBatchApi.updateDraftSettings('Video', {
+        ...normalizedConfig,
+        spreadsheet_id: 'https://docs.google.com/spreadsheets/d/sheet-1/edit?gid=0',
+        playlist_id: 'https://www.youtube.com/playlist?list=PL_123',
+      })
+    ).resolves.toEqual(saved);
+    expect(api.updateYoutubeDraftSettings).toHaveBeenCalledWith('Video', normalizedConfig);
+  });
 });

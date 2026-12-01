@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, FileSpreadsheet, RefreshCw, Save, XCircle } from 'lucide-react';
 import { sheetsSettingsApi } from '../features/sheets/api/sheetsSettingsApi';
+import { normalizeSpreadsheetInput } from '../features/sheets/model/spreadsheetInput';
 import { useToast } from '../components/Toast';
 import ConfirmDialog from '../components/ConfirmDialog';
 import SourceLinkInput from '../components/SourceLinkInput';
@@ -11,11 +12,13 @@ import { Badge, Button, PageHeader } from '../shared/ui';
 import '../features/settings/account-settings.css';
 
 export function initialGoogleSheetForm(defaultSpreadsheetId) {
-  return { default_spreadsheet_id: defaultSpreadsheetId || '' };
+  return { default_spreadsheet_id: normalizeSpreadsheetInput(defaultSpreadsheetId) };
 }
 
 function sameGoogleSheetForm(left, right) {
-  return left?.default_spreadsheet_id === right?.default_spreadsheet_id;
+  return (
+    normalizeSpreadsheetInput(left?.default_spreadsheet_id) === normalizeSpreadsheetInput(right?.default_spreadsheet_id)
+  );
 }
 
 export default function GoogleSheetSettingsPage({ sysSettings = {}, refreshSettings, authUser, refreshAuthUser }) {
@@ -43,11 +46,15 @@ export default function GoogleSheetSettingsPage({ sysSettings = {}, refreshSetti
     delay: 500,
     compareFn: sameGoogleSheetForm,
     onSave: async (nextData) => {
-      const normalizedData = initialGoogleSheetForm(nextData.default_spreadsheet_id.trim());
+      const normalizedData = initialGoogleSheetForm(nextData.default_spreadsheet_id);
       await sheetsSettingsApi.updateSettings(normalizedData);
       confirmedSheetIdRef.current = normalizedData.default_spreadsheet_id;
     },
     onSuccess: async (nextData, { notify }) => {
+      const normalizedData = initialGoogleSheetForm(nextData.default_spreadsheet_id);
+      setFormData((current) =>
+        current.default_spreadsheet_id === nextData.default_spreadsheet_id ? normalizedData : current
+      );
       await refreshSettings?.();
       setMsg({ type: 'success', text: '目前帳號的 Google Sheet 設定已自動儲存。' });
       if (notify) toast.success('設定已儲存');

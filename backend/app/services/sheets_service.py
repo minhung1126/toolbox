@@ -31,7 +31,7 @@ def extract_spreadsheet_id(url_or_id: str) -> str:
     """Extract spreadsheet ID from a Google Sheets URL, or return as-is if already an ID."""
     if not url_or_id:
         return ""
-    match = re.search(r"/d/([0-9a-zA-Z\-_]+)", url_or_id)
+    match = re.search(r"/d/(?!e/)([0-9a-zA-Z\-_]+)", url_or_id)
     if match:
         return match.group(1)
     return normalize_text(url_or_id)

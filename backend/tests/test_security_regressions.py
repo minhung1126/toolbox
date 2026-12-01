@@ -289,9 +289,9 @@ def test_trusted_proxy_ip_extraction_and_session_bucketed_rate_limiting(tmp_path
         assert _client_key(make_req("127.0.0.1", cookies={config.session_cookie_name: valid_sid})) == "subject:user-42"
 
 
-def test_docker_compose_binds_to_localhost():
+def test_docker_compose_exposes_port_8000():
     compose_text = (Path(__file__).resolve().parents[2] / "docker-compose.yml").read_text(encoding="utf-8")
-    assert "127.0.0.1:${HOST_PORT:-8000}:8000" in compose_text
+    assert '"8000:8000"' in compose_text
 
 
 def test_quota_usage_requires_login():

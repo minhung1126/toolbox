@@ -243,6 +243,7 @@ describe('YouTubeSettingsPage', () => {
         playlistId: 'PL_unsaved',
       })
     );
+    await waitFor(() => expect(screen.getByPlaceholderText('YouTube Playlist ID 或網址')).toHaveValue('PL_unsaved'));
   });
 
   it('does not report a quota write as saved when the confirmation disagrees', async () => {

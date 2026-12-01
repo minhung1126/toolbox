@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Clipboard, FileSpreadsheet, RotateCcw, Search, Trash2 } from 'lucide-react';
 import { sheetsCopyApi } from '../features/sheets/api/sheetsCopyApi';
+import { normalizeSpreadsheetInput } from '../features/sheets/model/spreadsheetInput';
 import SheetDataSourcePanel from '../components/SheetDataSourcePanel';
 import TeamPersonFilterPanel from '../components/TeamPersonFilterPanel';
 import useTeamPersonFilter from '../hooks/useTeamPersonFilter';
@@ -33,7 +34,9 @@ export default function SheetCopyPage({ sysSettings, onSharedFilterSaved }) {
     () => readSharedTeamPersonFilter(sysSettings.shared_team_person_filter),
     [sysSettings.shared_team_person_filter]
   );
-  const initialSpreadsheetId = saved.spreadsheetId || sysSettings.default_spreadsheet_id || '';
+  const initialSpreadsheetId = normalizeSpreadsheetInput(
+    saved.spreadsheetId || sysSettings.default_spreadsheet_id || ''
+  );
   const [spreadsheetId, setSpreadsheetId] = useState(initialSpreadsheetId);
   const [appliedSpreadsheetId, setAppliedSpreadsheetId] = useState(initialSpreadsheetId);
   const [sourceReady, setSourceReady] = useState(false);
@@ -60,7 +63,8 @@ export default function SheetCopyPage({ sysSettings, onSharedFilterSaved }) {
   const localWorkStateEditedRef = useRef(false);
   const lastPersistedWorkStateRef = useRef(null);
 
-  const sourceStale = spreadsheetId.trim() !== appliedSpreadsheetId.trim();
+  const normalizedSpreadsheetId = normalizeSpreadsheetInput(spreadsheetId);
+  const sourceStale = normalizedSpreadsheetId !== normalizeSpreadsheetInput(appliedSpreadsheetId);
   const teamPersonFilter = useTeamPersonFilter({
     source: appliedSpreadsheetId,
     worksheetName,
@@ -103,13 +107,13 @@ export default function SheetCopyPage({ sysSettings, onSharedFilterSaved }) {
   const serializedWorkState = useMemo(
     () =>
       JSON.stringify({
-        spreadsheetId,
+        spreadsheetId: normalizedSpreadsheetId,
         worksheetName,
         visibleKeys,
         query,
         autoCollapse,
       }),
-    [autoCollapse, query, spreadsheetId, visibleKeys, worksheetName]
+    [autoCollapse, normalizedSpreadsheetId, query, visibleKeys, worksheetName]
   );
 
   useEffect(() => {
@@ -117,7 +121,9 @@ export default function SheetCopyPage({ sysSettings, onSharedFilterSaved }) {
     if (!workStateHydratedRef.current) {
       workStateHydratedRef.current = true;
       if (!localWorkStateEditedRef.current) {
-        const nextSpreadsheetId = saved.spreadsheetId || sysSettings.default_spreadsheet_id || '';
+        const nextSpreadsheetId = normalizeSpreadsheetInput(
+          saved.spreadsheetId || sysSettings.default_spreadsheet_id || ''
+        );
         const nextWorksheetName = saved.worksheetName || '';
         const nextVisibleKeys = Array.isArray(saved.visibleKeys) ? saved.visibleKeys : [];
         const nextQuery = saved.query || '';
@@ -143,7 +149,7 @@ export default function SheetCopyPage({ sysSettings, onSharedFilterSaved }) {
     if (lastPersistedWorkStateRef.current === serializedWorkState) return;
     lastPersistedWorkStateRef.current = serializedWorkState;
     saveWorkState({
-      spreadsheetId,
+      spreadsheetId: normalizedSpreadsheetId,
       worksheetName,
       visibleKeys,
       query,
@@ -152,6 +158,7 @@ export default function SheetCopyPage({ sysSettings, onSharedFilterSaved }) {
   }, [
     appliedSpreadsheetId,
     autoCollapse,
+    normalizedSpreadsheetId,
     query,
     saveWorkState,
     saved.autoCollapse,
@@ -200,11 +207,12 @@ export default function SheetCopyPage({ sysSettings, onSharedFilterSaved }) {
   );
 
   const refresh = useCallback(async () => {
-    const nextSource = spreadsheetId.trim();
+    const nextSource = normalizeSpreadsheetInput(spreadsheetId);
     if (!nextSource) {
       setSourceError('請先輸入主要試算表 ID 或網址');
       return;
     }
+    if (nextSource !== spreadsheetId) setSpreadsheetId(nextSource);
     setLoading(true);
     setSourceError('');
     setDismissedRowNumbers([]);
@@ -243,7 +251,7 @@ export default function SheetCopyPage({ sysSettings, onSharedFilterSaved }) {
     localWorkStateEditedRef.current = true;
     const nextValue = event.target.value;
     setSpreadsheetId(nextValue);
-    if (nextValue.trim() !== appliedSpreadsheetId.trim()) {
+    if (normalizeSpreadsheetInput(nextValue) !== normalizeSpreadsheetInput(appliedSpreadsheetId)) {
       setSourceError('');
       setDismissedRowNumbers([]);
     }

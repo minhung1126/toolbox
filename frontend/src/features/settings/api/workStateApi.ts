@@ -1,4 +1,5 @@
 import { api } from '../../../services/api';
+import { normalizeSpreadsheetInput } from '../../sheets/model/spreadsheetInput';
 import type { AccountWorkStateResponse, WorkStateValue } from './workStateTypes';
 
 export type * from './workStateTypes';
@@ -38,6 +39,16 @@ function parseWorkState(value: unknown): AccountWorkStateResponse {
   return value as unknown as AccountWorkStateResponse;
 }
 
+function normalizeWorkStateValue(key: string, value: WorkStateValue): WorkStateValue {
+  if (key === 'sheet_copy' && typeof value.spreadsheetId === 'string') {
+    const normalizedSpreadsheetId = normalizeSpreadsheetInput(value.spreadsheetId);
+    if (normalizedSpreadsheetId !== value.spreadsheetId) {
+      return { ...value, spreadsheetId: normalizedSpreadsheetId };
+    }
+  }
+  return value;
+}
+
 export const workStateApi = {
   async get(): Promise<AccountWorkStateResponse> {
     const response: unknown = await api.getWorkState();
@@ -45,9 +56,10 @@ export const workStateApi = {
   },
 
   async update(key: string, value: WorkStateValue): Promise<AccountWorkStateResponse> {
-    const response: unknown = await api.updateWorkState(key, value);
+    const normalizedValue = normalizeWorkStateValue(key, value);
+    const response: unknown = await api.updateWorkState(key, normalizedValue);
     const parsed = parseWorkState(response);
-    if (!Object.hasOwn(parsed.state, key) || !containsSubmittedValue(parsed.state[key], value)) {
+    if (!Object.hasOwn(parsed.state, key) || !containsSubmittedValue(parsed.state[key], normalizedValue)) {
       throw new Error('帳號工作狀態寫入結果不一致，請重新整理核對。');
     }
     return parsed;
