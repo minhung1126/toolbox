@@ -179,7 +179,21 @@ export const PATHS = Object.freeze({
 
 ## 4. 驗證與品質標準
 
-每次完成新工具或代碼修改後，必須執行以下驗證並確保全部通過：
+### CI 優先原則（測試交由 GitHub Actions，本機以 `gh` 取得測試結果）
+
+- **測試一律交給 GitHub Actions 執行**：完整的後端測試、前端測試、Playwright E2E、Docker 建置與 Trivy 掃描統一由 `.github/workflows/validate-container.yml`（4 個平行 Job：`Backend lint & test`、`Frontend lint, typecheck & unit tests`、`Browser E2E (Chromium)`、`Docker build, Compose & Trivy`）執行並把關；**不要在本機跑全套測試套件**（尤其低記憶體環境容易逾時）。
+- **本機使用 `gh` CLI 追蹤與讀取測試訊息**：推送分支／建立 PR（或視需要手動觸發 `gh workflow run validate-container.yml --ref <branch>`）後，透過 `gh` 取得檢查狀態與失敗日誌：
+  ```bash
+  gh pr checks <PR編號> --watch --interval 15
+  gh run list --branch <分支名稱> --limit 5
+  gh run view <run-id>
+  gh run view <run-id> --log-failed
+  ```
+- **本機僅做輕量排查（可選）**：有需要時只在本機執行單檔測試或快速靜態檢查（如 `ruff`、`prettier`、`eslint`、`tsc`），完整驗收以 GitHub Actions 結果為準。
+
+### GitHub CI 驗證項目（`validate-container.yml`）
+
+每次 PR 或發版前必須確保以下檢查於 GitHub Actions 全數通過：
 
 - **後端驗證**：
   ```bash
@@ -195,14 +209,14 @@ export const PATHS = Object.freeze({
   npm run typecheck
   npm test -- --run
   npm run build
+  npm audit --omit=dev --audit-level=high
   ```
 - **單元測試規範**：
   - 新增後端工具時，需於 `backend/tests/` 新增 `test_<tool_name>.py` 測試主要路由與例外情境。
   - 新增前端模組時，需確認 `frontend/src/tools/catalog.test.js`、`frontend/src/components/Navbar.test.jsx` 與頁面渲染測試均正常通過。
 
-
 ### 測試資料與瀏覽器驗證
 
 - pytest 會自動設定暫存 `TOOLBOX_DATA_DIR` 並禁止第三方網路；不得移除隔離以讓測試讀取實際 `data/`。
 - 新增有狀態的流程時優先使用 `create_app()` 傳入 repository／provider adapter；不要依賴全域 monkeypatch 建立新功能。
-- 版面或跨頁流程變更執行 `npm run test:e2e`，並由 CI 的 `validate-container.yml` 執行 Linux Chromium 功能 E2E 驗證。
+- 版面或跨頁流程變更由 GitHub CI 的 `validate-container.yml`（`Browser E2E (Chromium)`）執行 Linux Chromium 功能 E2E 驗證；`npm run test:e2e` 僅在必要排查時於本機手動執行。
