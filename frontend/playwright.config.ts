@@ -5,7 +5,7 @@ const baseURL = `http://127.0.0.1:${port}`;
 
 export default defineConfig({
   testDir: './e2e',
-  testIgnore: ['**/*.visual.spec.ts', '**/*.benchmark.spec.ts'],
+  testIgnore: ['**/*.benchmark.spec.ts'],
   fullyParallel: true,
   workers: process.env.CI ? 2 : 4,
   expect: {

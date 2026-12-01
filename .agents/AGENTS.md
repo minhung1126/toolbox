@@ -201,8 +201,8 @@ export const PATHS = Object.freeze({
   - 新增前端模組時，需確認 `frontend/src/tools/catalog.test.js`、`frontend/src/components/Navbar.test.jsx` 與頁面渲染測試均正常通過。
 
 
-### 測試資料與視覺驗證
+### 測試資料與瀏覽器驗證
 
 - pytest 會自動設定暫存 `TOOLBOX_DATA_DIR` 並禁止第三方網路；不得移除隔離以讓測試讀取實際 `data/`。
 - 新增有狀態的流程時優先使用 `create_app()` 傳入 repository／provider adapter；不要依賴全域 monkeypatch 建立新功能。
-- 版面變更執行 `npm run test:e2e`。Windows／Edge 的已審核截圖基準以 `npm run test:visual` 比對；只有確認預期畫面後才用 `--update-snapshots` 更新，不能在 CI 自動接受差異。
+- 版面或跨頁流程變更執行 `npm run test:e2e`，並由 CI 的 `validate-container.yml` 執行 Linux Chromium 功能 E2E 驗證。
