@@ -1,5 +1,6 @@
 import React from 'react';
 import { ExternalLink } from 'lucide-react';
+import { normalizeYoutubePlaylistInput } from '../features/youtube/model/playlistInput';
 
 const HTTP_PROTOCOL = /^https?:\/\//i;
 const OTHER_PROTOCOL = /^[a-z][a-z\d+.-]*:/i;
@@ -36,6 +37,17 @@ export function sourceUrlFromValue(value, sourceType = 'url') {
   return '';
 }
 
+const SPREADSHEET_URL_ID = /\/d\/([0-9a-zA-Z_-]+)/;
+
+/** Reduce a pasted provider URL to its bare ID; plain IDs and unknown values are returned unchanged. */
+export function resourceIdFromValue(value, sourceType = 'url') {
+  const trimmed = String(value || '').trim();
+  if (!trimmed || !looksLikeUrl(trimmed)) return trimmed;
+  if (sourceType === 'spreadsheet') return trimmed.match(SPREADSHEET_URL_ID)?.[1] || trimmed;
+  if (sourceType === 'youtube-playlist') return normalizeYoutubePlaylistInput(trimmed) || trimmed;
+  return trimmed;
+}
+
 export function SourceLinkButton({ value, sourceType = 'url', label = '開啟資料來源' }) {
   const href = sourceUrlFromValue(value, sourceType);
   const disabled = !href;
@@ -65,11 +77,39 @@ export default function SourceLinkInput({
   sourceType = 'url',
   linkLabel = '開啟資料來源',
   className = '',
+  onBlur,
+  onPaste,
   ...inputProps
 }) {
+  const idOnly = sourceType === 'spreadsheet' || sourceType === 'youtube-playlist';
+  const emitId = (current, nextId) => {
+    if (!onChange || nextId === current) return;
+    onChange({ target: { value: nextId }, currentTarget: { value: nextId } });
+  };
+
   return (
     <div className="source-input-row">
-      <input {...inputProps} className={`form-input ${className}`.trim()} value={value || ''} onChange={onChange} />
+      <input
+        {...inputProps}
+        className={`form-input ${className}`.trim()}
+        value={value || ''}
+        onChange={onChange}
+        onPaste={(event) => {
+          onPaste?.(event);
+          if (!idOnly || event.defaultPrevented || inputProps.readOnly) return;
+          const pasted = event.clipboardData?.getData('text') || '';
+          const id = resourceIdFromValue(pasted, sourceType);
+          if (id !== pasted.trim()) {
+            event.preventDefault();
+            emitId(value || '', id);
+          }
+        }}
+        onBlur={(event) => {
+          onBlur?.(event);
+          if (!idOnly || inputProps.readOnly) return;
+          emitId(value || '', resourceIdFromValue(value, sourceType));
+        }}
+      />
       <SourceLinkButton value={value} sourceType={sourceType} label={linkLabel} />
     </div>
   );

@@ -20,7 +20,7 @@ from backend.app.core.dependencies import require_account_subject, require_login
 from backend.app.core.error_contract import http_error
 from backend.app.core.runtime_config import get_runtime_config, runtime_config
 from backend.app.core.system_secrets import get_system_secrets, resolve_secret_update, system_secrets
-from backend.app.core.youtube_input import normalize_playlist_id
+from backend.app.core.youtube_input import normalize_playlist_id, normalize_spreadsheet_id
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/settings", tags=["System & Resource Settings"])
@@ -30,6 +30,11 @@ class SharedResourceSettingsModel(BaseModel):
     """Settings shared by Sheet and platform workflows unless overridden."""
 
     default_spreadsheet_id: str = Field(default="", max_length=512)
+
+    @field_validator("default_spreadsheet_id")
+    @classmethod
+    def normalize_spreadsheet(cls, value: str) -> str:
+        return normalize_spreadsheet_id(value)
 
 
 class YouTubePlaylistSettingsModel(BaseModel):
@@ -71,6 +76,15 @@ class YouTubeDraftConfigModel(BaseModel):
     worksheet_name: str = Field(default="", max_length=200)
     title_column: str = Field(default="", max_length=200)
     description_column: str = Field(default="", max_length=200)
+
+    @model_validator(mode="after")
+    def normalize_resource_ids(self):
+        """Persist URL-valued resource fields as bare IDs."""
+
+        self.spreadsheet_id = normalize_spreadsheet_id(self.spreadsheet_id)
+        raw_playlist = self.playlist_id.strip()
+        self.playlist_id = normalize_playlist_id(raw_playlist) or raw_playlist
+        return self
 
 
 class TeamPersonFilterModel(BaseModel):
@@ -139,9 +153,8 @@ def get_shared_settings(
     owner_sub: str = Depends(require_account_subject),
 ):
     del creds
-    return {
-        "default_spreadsheet_id": get_account_setting(owner_sub, "default_spreadsheet_id", ""),
-    }
+    raw_spreadsheet = get_account_setting(owner_sub, "default_spreadsheet_id", "")
+    return {"default_spreadsheet_id": normalize_spreadsheet_id(raw_spreadsheet)}
 
 
 @router.get("/system")
@@ -164,7 +177,7 @@ def update_shared_settings(
     creds: Credentials = Depends(require_login_credentials),
     owner_sub: str = Depends(require_account_subject),
 ):
-    value = payload.default_spreadsheet_id.strip()
+    value = normalize_spreadsheet_id(payload.default_spreadsheet_id)
     set_account_setting(owner_sub, "default_spreadsheet_id", value)
     logger.info("Account-scoped resource settings updated: default_spreadsheet_id")
     return {"status": "success", "settings": get_shared_settings(creds, owner_sub)}
@@ -398,7 +411,11 @@ def get_work_state(
     owner_sub: str = Depends(require_account_subject),
 ):
     del creds
-    return {"version": 1, "state": get_account_work_state(owner_sub)}
+    state = get_account_work_state(owner_sub)
+    sheet_copy = state.get("sheet_copy")
+    if isinstance(sheet_copy, dict) and isinstance(sheet_copy.get("spreadsheetId"), str):
+        state["sheet_copy"] = {**sheet_copy, "spreadsheetId": normalize_spreadsheet_id(sheet_copy["spreadsheetId"])}
+    return {"version": 1, "state": state}
 
 
 @router.put("/work-state")
@@ -408,8 +425,11 @@ def update_work_state(
     owner_sub: str = Depends(require_account_subject),
 ):
     del creds
+    value = payload.value
+    if payload.key == "sheet_copy" and isinstance(value.get("spreadsheetId"), str):
+        value = {**value, "spreadsheetId": normalize_spreadsheet_id(value["spreadsheetId"])}
     try:
-        state = update_account_work_state(owner_sub, payload.key, payload.value)
+        state = update_account_work_state(owner_sub, payload.key, value)
     except ValueError as exc:
         raise http_error(422, "invalid_work_state", "工作狀態資料不正確，請重新整理後再試。") from exc
     return {"version": 1, "state": state}

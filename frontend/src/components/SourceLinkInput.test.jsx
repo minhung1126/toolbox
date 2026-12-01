@@ -1,6 +1,7 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
-import SourceLinkInput, { sourceUrlFromValue } from './SourceLinkInput';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { vi } from 'vitest';
+import SourceLinkInput, { resourceIdFromValue, sourceUrlFromValue } from './SourceLinkInput';
 
 describe('SourceLinkInput', () => {
   it('converts provider IDs into editable source URLs', () => {
@@ -27,5 +28,30 @@ describe('SourceLinkInput', () => {
     expect(sourceUrlFromValue('docs.example.com/edit', 'spreadsheet')).toBe('https://docs.example.com/edit');
     expect(sourceUrlFromValue(`javascript:${['alert', '(1)'].join('')}`, 'spreadsheet')).toBe('');
     expect(sourceUrlFromValue('https://', 'spreadsheet')).toBe('');
+  });
+
+  it('reduces pasted or blurred provider URLs to bare IDs', () => {
+    expect(resourceIdFromValue('https://docs.google.com/spreadsheets/d/sheet-123/edit?gid=0', 'spreadsheet')).toBe(
+      'sheet-123'
+    );
+    expect(resourceIdFromValue('https://www.youtube.com/playlist?list=PL789', 'youtube-playlist')).toBe('PL789');
+    expect(resourceIdFromValue('sheet-123', 'spreadsheet')).toBe('sheet-123');
+
+    const onChange = vi.fn();
+    const { rerender } = render(<SourceLinkInput value="" onChange={onChange} sourceType="spreadsheet" />);
+    fireEvent.paste(screen.getByRole('textbox'), {
+      clipboardData: { getData: () => 'https://docs.google.com/spreadsheets/d/sheet-123/edit' },
+    });
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ target: { value: 'sheet-123' } }));
+
+    rerender(
+      <SourceLinkInput
+        value="https://www.youtube.com/playlist?list=PL789"
+        onChange={onChange}
+        sourceType="youtube-playlist"
+      />
+    );
+    fireEvent.blur(screen.getByRole('textbox'));
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ target: { value: 'PL789' } }));
   });
 });

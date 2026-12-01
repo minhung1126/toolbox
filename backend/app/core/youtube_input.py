@@ -6,6 +6,15 @@ import re
 from urllib.parse import parse_qs, urlparse
 
 _PLAYLIST_ID = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
+_SPREADSHEET_URL_ID = re.compile(r"/d/([0-9a-zA-Z_-]+)")
+
+
+def normalize_spreadsheet_id(value: str | None) -> str:
+    """Return the spreadsheet ID from a Google Sheets URL, or the trimmed input if it is already an ID."""
+
+    trimmed = str(value or "").strip()
+    match = _SPREADSHEET_URL_ID.search(trimmed)
+    return match.group(1) if match else trimmed
 
 
 def normalize_playlist_id(value: str | None) -> str:
@@ -31,4 +40,4 @@ def normalize_playlist_id(value: str | None) -> str:
     return playlist_id if _PLAYLIST_ID.fullmatch(playlist_id) else ""
 
 
-__all__ = ["normalize_playlist_id"]
+__all__ = ["normalize_playlist_id", "normalize_spreadsheet_id"]

@@ -182,3 +182,60 @@ def test_work_state_update_rejects_unsupported_key():
             key="unsupported_random_key",
             value={"data": 123},
         )
+
+
+SHEET_URL = "https://docs.google.com/spreadsheets/d/1AbC-dEf_123/edit?gid=0#gid=0"
+
+
+def test_shared_spreadsheet_url_is_persisted_as_id(monkeypatch):
+    updates = []
+    monkeypatch.setattr(settings_api, "set_account_setting", lambda owner, key, value: updates.append((key, value)))
+    monkeypatch.setattr(settings_api, "get_account_setting", lambda owner, key, default="": updates[-1][1])
+
+    result = settings_api.update_shared_settings(
+        settings_api.SharedResourceSettingsModel(default_spreadsheet_id=SHEET_URL),
+        SimpleNamespace(),
+        "google-user",
+    )
+
+    assert updates == [("default_spreadsheet_id", "1AbC-dEf_123")]
+    assert result["settings"] == {"default_spreadsheet_id": "1AbC-dEf_123"}
+
+
+def test_draft_config_urls_are_persisted_as_ids(monkeypatch):
+    updates = []
+    monkeypatch.setattr(settings_api, "get_account_setting", lambda owner, key, default="": default)
+    monkeypatch.setattr(settings_api, "set_account_setting", lambda owner, key, value: updates.append((key, value)))
+
+    settings_api.update_youtube_draft_settings(
+        settings_api.YouTubeDraftConfigUpdateModel(
+            video_type="Video",
+            config={
+                "spreadsheet_id": SHEET_URL,
+                "playlist_id": "https://www.youtube.com/playlist?list=PL123",
+                "worksheet_name": "Sheet1",
+            },
+        ),
+        SimpleNamespace(),
+        "google-user",
+    )
+
+    assert updates[0][1]["spreadsheet_id"] == "1AbC-dEf_123"
+    assert updates[0][1]["playlist_id"] == "PL123"
+
+
+def test_sheet_copy_work_state_spreadsheet_url_is_persisted_as_id(monkeypatch):
+    updates = []
+    monkeypatch.setattr(
+        settings_api,
+        "update_account_work_state",
+        lambda owner, key, val: updates.append(val) or {key: val},
+    )
+
+    settings_api.update_work_state(
+        settings_api.WorkStateUpdateModel(key="sheet_copy", value={"spreadsheetId": SHEET_URL, "query": "x"}),
+        SimpleNamespace(),
+        "google-user",
+    )
+
+    assert updates == [{"spreadsheetId": "1AbC-dEf_123", "query": "x"}]
