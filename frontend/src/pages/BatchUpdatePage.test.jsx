@@ -534,6 +534,12 @@ describe('BatchUpdatePage preview and confirmation', () => {
         assignments: { 'video-public': memberKey, 'video-private': memberKey },
         selectedVideoIds: ['video-public', 'video-private'],
       };
+      mocks.api.getSpreadsheetMetadata.mockResolvedValue({
+        worksheets: [
+          { title: 'Youtube Video', columns: ['Youtube Title', 'Youtube Description'] },
+          { title: 'Youtube Shorts', columns: ['Shorts Title', 'Shorts Description'] },
+        ],
+      });
       mocks.api.getPlaylistVideos.mockResolvedValue({
         playlist_id: 'playlist-a',
         videos: [
