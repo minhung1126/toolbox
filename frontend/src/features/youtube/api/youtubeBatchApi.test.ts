@@ -105,6 +105,24 @@ describe('youtubeBatchApi', () => {
     await expect(youtubeBatchApi.getPlaylistVideos('playlist-1')).rejects.toThrow('草稿播放清單回應格式不正確。');
   });
 
+  it('accepts optional privacy_status strings and rejects non-string privacy_status', async () => {
+    const response = {
+      playlist_id: 'playlist-1',
+      videos: [
+        { video_id: 'video-1', title: 'Public', privacy_status: 'public' },
+        { video_id: 'video-2', title: 'Private', privacy_status: 'private' },
+      ],
+    };
+    vi.mocked(api.getPlaylistVideos).mockResolvedValueOnce(response);
+    await expect(youtubeBatchApi.getPlaylistVideos('playlist-1')).resolves.toEqual(response);
+
+    vi.mocked(api.getPlaylistVideos).mockResolvedValueOnce({
+      playlist_id: 'playlist-1',
+      videos: [{ video_id: 'video-1', title: 'Bad', privacy_status: 123 }],
+    } as never);
+    await expect(youtubeBatchApi.getPlaylistVideos('playlist-1')).rejects.toThrow('草稿播放清單回應格式不正確。');
+  });
+
   it('rejects incomplete or contradictory batch plans before they can be confirmed', async () => {
     vi.mocked(api.getBatchPreview).mockResolvedValueOnce(preview as never);
     await expect(youtubeBatchApi.getBatchPreview(request)).resolves.toEqual(preview);

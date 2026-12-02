@@ -10,6 +10,9 @@ interface WorkflowError extends Error {
 function workflowError(value: unknown): WorkflowError {
   return value instanceof Error ? value : new Error(String(value));
 }
+function isPublicPlaylistVideo(video: { privacy_status?: unknown }): boolean {
+  return typeof video.privacy_status === 'string' && video.privacy_status.trim().toLowerCase() === 'public';
+}
 import { useBatchWorkflowState } from './useBatchWorkflowState';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { youtubeBatchApi } from '../api/youtubeBatchApi.ts';
@@ -79,6 +82,7 @@ export function useBatchUpdateWorkflow({
     batchPreview,
     previewFingerprint,
     videos,
+    videosLoaded,
     assignments,
     selectedVideoIds,
     bulkPerson,
@@ -119,6 +123,7 @@ export function useBatchUpdateWorkflow({
     setPreviewSnapshot,
     setPreviewFingerprint,
     setVideos,
+    setVideosLoaded,
     setAssignments,
     setSelectedVideoIds,
     setBulkPerson,
@@ -227,6 +232,7 @@ export function useBatchUpdateWorkflow({
     sourceReadInFlightRef.current = false;
     setLoadingVideos(false);
     setVideos([]);
+    setVideosLoaded(false);
     setPlaylistSource('');
     setPlaylistFallbackReason('');
     setYoutubeRoutingInfo(null);
@@ -262,6 +268,7 @@ export function useBatchUpdateWorkflow({
     setResult,
     setSelectedVideoIds,
     setVideos,
+    setVideosLoaded,
     setYoutubeRoutingInfo,
   ]);
 
@@ -345,6 +352,7 @@ export function useBatchUpdateWorkflow({
         loadingPreview: false,
         estimateLoading: false,
         awaitingReconciliation: false,
+        videosLoaded: false,
         result: null,
         errorMsg: null,
         confirmOpen: false,
@@ -742,7 +750,7 @@ export function useBatchUpdateWorkflow({
     try {
       const res = await youtubeBatchApi.getPlaylistVideos(playlistId);
       if (playlistRequestRef.current !== requestId) return;
-      const videoList = sortVideosByUploadTime(res.videos || []);
+      const videoList = sortVideosByUploadTime((res.videos || []).filter((video) => !isPublicPlaylistVideo(video)));
       const nextAssignments = Object.fromEntries(
         videoList.map((video) => [
           video.video_id,
@@ -752,6 +760,7 @@ export function useBatchUpdateWorkflow({
       const videoIds = new Set(videoList.map((video) => video.video_id));
       setAwaitingReconciliation(false);
       setVideos(videoList);
+      setVideosLoaded(true);
       setAssignments(nextAssignments);
       setSelectedVideoIds(shouldRestore ? rememberedSelectedVideoIds.filter((videoId) => videoIds.has(videoId)) : []);
       if (!shouldRestore) setBulkPerson('');
@@ -855,6 +864,7 @@ export function useBatchUpdateWorkflow({
     previewError,
     batchPreview,
     videos,
+    videosLoaded,
     assignments,
     setAssignments,
     selectedVideoIds,

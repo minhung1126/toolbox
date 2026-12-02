@@ -96,6 +96,7 @@ function BatchUpdateEditor({ sysSettings, authUser, onSharedFilterSaved, videoTy
     randomPreviewLoading,
     previewError,
     videos,
+    videosLoaded,
     assignments,
     setAssignments,
     selectedVideoIds,
@@ -708,6 +709,10 @@ function BatchUpdateEditor({ sysSettings, authUser, onSharedFilterSaved, videoTy
             )}
           </div>
         </div>
+      )}
+
+      {videosLoaded && !loadingVideos && !errorMsg && videos.length === 0 && (
+        <p role="status">目前播放清單沒有可套用的影片。</p>
       )}
 
       <ThumbnailDialog image={previewImage} onClose={() => setPreviewImage(null)} />

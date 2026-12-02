@@ -50,8 +50,9 @@ async function mockStagingBackend(page: Page, { failFirstPrepare = false, failFi
         json: {
           playlist_id: 'playlist',
           videos: [
-            { video_id: 'applied', title: '先前已處理影片', description: 'Old' },
-            { video_id: 'new', title: '新的待處理影片', description: 'New' },
+            { video_id: 'already-public', title: '清單中已公開影片', description: 'Public', privacy_status: 'public' },
+            { video_id: 'applied', title: '先前已處理影片', description: 'Old', privacy_status: 'private' },
+            { video_id: 'new', title: '新的待處理影片', description: 'New', privacy_status: 'unlisted' },
           ],
           source: 'youtube-api',
         },
@@ -90,6 +91,8 @@ test('draft list recovers after a 503 without submitting changes', { tag: '@reco
 
   await read.click();
   await expect(page.getByRole('heading', { name: '新的待處理影片', exact: true })).toBeVisible();
+  await expect(page.getByText('清單中已公開影片')).toBeHidden();
+  await expect(page.locator('.video-card')).toHaveCount(2);
   await expect(error).toBeHidden();
   expect(backend.readCalls()).toBe(2);
   expect(backend.prepareCalls()).toBe(0);
@@ -108,6 +111,7 @@ for (const videoType of ['Video', 'Shorts']) {
       await page.setViewportSize({ width: 390, height: 1000 });
       await page.goto(selectionPath);
       await read.click();
+      await expect(page.getByText('清單中已公開影片')).toBeHidden();
       await expect(prepare).toBeDisabled();
       await expect(page.getByText('請先為至少一支影片指定人物。')).toBeVisible();
       await page.getByLabel('編輯套用狀態').selectOption('not_applied');
@@ -133,6 +137,7 @@ for (const videoType of ['Video', 'Shorts']) {
       await expect(prepare).toBeEnabled();
       await prepare.click();
       await expect(page.getByRole('heading', { name: `${videoType} 編輯草稿並公開` })).toBeVisible();
+      await expect(page.getByRole('article', { name: '暫存影片 already-public' })).toBeHidden();
       expect(backend.prepareCalls()).toBe(2);
       const card = page.getByRole('article', { name: '暫存影片 new' });
       await card.getByRole('button', { name: '編輯', exact: true }).click();

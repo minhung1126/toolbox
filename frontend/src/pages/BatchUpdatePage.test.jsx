@@ -527,6 +527,81 @@ describe('BatchUpdatePage preview and confirmation', () => {
     expect(mocks.api.batchUpdateMetadata).not.toHaveBeenCalled();
   });
 
+  it.each(['Video', 'Shorts'])(
+    'excludes already-public To-Post videos without extra notices or draft preparation entries (%s)',
+    async (videoType) => {
+      mocks.workState = {
+        assignments: { 'video-public': memberKey, 'video-private': memberKey },
+        selectedVideoIds: ['video-public', 'video-private'],
+      };
+      mocks.api.getSpreadsheetMetadata.mockResolvedValue({
+        worksheets: [
+          { title: 'Youtube Video', columns: ['Youtube Title', 'Youtube Description'] },
+          { title: 'Youtube Shorts', columns: ['Shorts Title', 'Shorts Description'] },
+        ],
+      });
+      mocks.api.getPlaylistVideos.mockResolvedValue({
+        playlist_id: 'playlist-a',
+        videos: [
+          { video_id: 'video-public', title: '已公開影片', description: 'Public', privacy_status: 'public' },
+          { video_id: 'video-public-upper', title: '大寫公開影片', description: 'Public', privacy_status: 'PUBLIC' },
+          { video_id: 'video-private', title: '私人草稿影片', description: 'Private', privacy_status: 'private' },
+          { video_id: 'video-unlisted', title: '不公開草稿影片', description: 'Unlisted', privacy_status: 'unlisted' },
+          { video_id: 'video-unknown', title: '未知狀態影片', description: 'Unknown', privacy_status: 'unknown' },
+        ],
+        source: 'youtube-api',
+      });
+
+      const { container } = renderPage(videoType);
+      const button = await screen.findByRole('button', { name: `讀取 ${videoType} 草稿影片` });
+      await waitFor(() => expect(button).toBeEnabled());
+      fireEvent.click(button);
+
+      await screen.findByText('私人草稿影片');
+      expect(screen.getByText('不公開草稿影片')).toBeInTheDocument();
+      expect(screen.getByText('未知狀態影片')).toBeInTheDocument();
+      expect(container.querySelectorAll('.video-card')).toHaveLength(3);
+      expect(screen.queryByText('已公開影片')).not.toBeInTheDocument();
+      expect(screen.queryByText('大寫公開影片')).not.toBeInTheDocument();
+      expect(screen.queryByText(/已隱藏|顯示已公開/)).not.toBeInTheDocument();
+      const expectedIds = ['video-private', 'video-unlisted', 'video-unknown'];
+      await waitFor(() => expect(mocks.api.getYoutubeEditStatuses).toHaveBeenCalledWith(expectedIds));
+
+      fireEvent.click(screen.getByRole('button', { name: '套用人物並建立草稿' }));
+      await waitFor(() => expect(mocks.api.prepareYoutubeDrafts).toHaveBeenCalledOnce());
+      expect(mocks.api.prepareYoutubeDrafts).toHaveBeenCalledWith(
+        expect.objectContaining({
+          video_type: videoType,
+          assignments: [
+            { video_id: 'video-private', person: memberKey },
+            { video_id: 'video-unlisted', person: '不編輯' },
+            { video_id: 'video-unknown', person: '不編輯' },
+          ],
+        }),
+        expect.objectContaining({ signal: expect.any(AbortSignal) })
+      );
+      mocks.workState = {};
+    }
+  );
+
+  it('shows a neutral empty status when all To-Post videos are already public', async () => {
+    mocks.api.getPlaylistVideos.mockResolvedValue({
+      playlist_id: 'playlist-a',
+      videos: [{ video_id: 'video-public', title: '已公開影片', description: 'Public', privacy_status: 'public' }],
+      source: 'youtube-api',
+    });
+
+    renderPage();
+    const button = await screen.findByRole('button', { name: '讀取 Video 草稿影片' });
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
+
+    expect(await screen.findByText('目前播放清單沒有可套用的影片。')).toBeInTheDocument();
+    expect(screen.queryByText('已公開影片')).not.toBeInTheDocument();
+    expect(screen.queryByText(/已隱藏|顯示已公開/)).not.toBeInTheDocument();
+    expect(mocks.api.getYoutubeEditStatuses).not.toHaveBeenCalled();
+  });
+
   it('blocks confirmation and execution callbacks while source refresh is pending', async () => {
     const hook = await reviewedWorkflow();
     let finish;
