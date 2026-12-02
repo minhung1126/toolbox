@@ -152,6 +152,7 @@ def _api_playlist_preview(context: YouTubeRequestContext, playlist_id: str) -> L
         detail = details_map.get(video_id, {})
         snippet = detail.get("snippet", item.get("snippet", {}))
         title = snippet.get("localized", {}).get("title") or snippet.get("title", "")
+        privacy_status = str((detail.get("status") or {}).get("privacyStatus") or "").strip().lower() or "unknown"
         parsed_videos.append(
             {
                 "sequence": index,
@@ -162,6 +163,7 @@ def _api_playlist_preview(context: YouTubeRequestContext, playlist_id: str) -> L
                 "thumbnail_url": _snippet_thumbnail(snippet, video_id),
                 "published_at": snippet.get("publishedAt", ""),
                 "category_id": snippet.get("categoryId", ""),
+                "privacy_status": privacy_status,
             }
         )
     return _deduplicate_videos(parsed_videos)

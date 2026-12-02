@@ -89,7 +89,8 @@ function parsePlaylistVideos(value: unknown): PlaylistPreviewResponse {
         typeof video.video_id === 'string' &&
         video.video_id.length > 0 &&
         isOptionalText(video.title) &&
-        isOptionalText(video.description)
+        isOptionalText(video.description) &&
+        isOptionalText(video.privacy_status)
     ) ||
     (value.total != null && (!isCount(value.total) || value.total !== value.videos.length))
   ) {

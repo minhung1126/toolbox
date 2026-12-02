@@ -45,6 +45,7 @@ export function useBatchWorkflowState(initial: InitialConfig, remembered: Rememb
     previewSnapshot: null as YoutubeBatchPreviewSnapshot | null,
     previewFingerprint: '',
     videos: [] as PublishCleanupVideo[],
+    videosLoaded: false,
     assignments: remembered.assignments && typeof remembered.assignments === 'object' ? remembered.assignments : {},
     selectedVideoIds: Array.isArray(remembered.selectedVideoIds) ? remembered.selectedVideoIds : [],
     bulkPerson: remembered.bulkPerson || '',

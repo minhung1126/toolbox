@@ -3,6 +3,7 @@ export interface PublishCleanupVideo {
   title?: string;
   description?: string;
   published_at?: string;
+  privacy_status?: string;
   [field: string]: unknown;
 }
 export interface PlaylistPreviewSnapshot {
