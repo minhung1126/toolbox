@@ -9,8 +9,11 @@ import { publishCleanupApi } from '../features/youtube/api/publishCleanupApi';
 import { normalizeYoutubePlaylistInput } from '../features/youtube/api/youtubeBatchApi';
 import { getYoutubeAuthContext } from '../features/youtube/model/routing';
 import { PATHS } from '../routes/paths';
+import CreatorWorkflowBar from '../components/youtube/CreatorWorkflowBar';
+import { useBatchPrefixMapping } from '../features/youtube/hooks/useBatchPrefixMapping';
 import '../features/youtube/youtube-shared.css';
 import '../features/youtube/publish-cleaner.css';
+import '../features/youtube/creator-workflow.css';
 
 const privacyLabels = { public: '已公開', private: '私人／排程未公開', unlisted: '不公開', unknown: '無法確認' };
 const statusLabels = {
@@ -36,6 +39,7 @@ export default function PublishCleanerPage({ sysSettings = {}, authUser }) {
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [error, setError] = useState('');
+  const prefixMapping = useBatchPrefixMapping();
 
   useEffect(() => {
     generation.current += 1;
@@ -129,6 +133,7 @@ export default function PublishCleanerPage({ sysSettings = {}, authUser }) {
   const rows = result?.results || preview?.items || [];
   return (
     <div className="section-gap publish-cleaner-page">
+      <CreatorWorkflowBar activeStep="cleanup" prefixEntries={prefixMapping.entries} />
       <header className="page-header">
         <p className="section-desc">③ 清理 To-Post</p>
         <h1>
@@ -138,6 +143,8 @@ export default function PublishCleanerPage({ sysSettings = {}, authUser }) {
           核實影片已公開後，移除對應的 To-Post 清單成員。私人、不公開與無法確認的影片會保留。
         </p>
         <Link to={PATHS.youtubeVideoStaging}>② 編輯草稿並公開</Link> ·{' '}
+        <Link to={PATHS.youtubeShortsDrafts}>② Shorts 快速套用</Link> ·{' '}
+        <Link to={PATHS.sheetCopy}>⑤ Reels／Sheet 文案</Link> ·{' '}
         <Link to={PATHS.operations}>查看作業紀錄／唯讀核對</Link>
       </header>
       {!auth.authenticated && (

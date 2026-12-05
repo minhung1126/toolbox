@@ -45,6 +45,7 @@ DEFAULT_WORK_STATE_KEYS = frozenset(
     {
         "navigation",
         "sheet_copy",
+        "creator_batch_prefixes",
         "youtube_publish_cleaner",
         "youtube_draft_video",
         "youtube_draft_shorts",

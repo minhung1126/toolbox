@@ -11,7 +11,13 @@ import { readSharedTeamPersonFilter } from '../utils/teamPersonFilterStorage';
 import { personKey } from '../features/sheets/model/personOptions';
 import { buildClipboardSelection } from '../features/sheets/model/clipboardSelection';
 import { copyToClipboard } from '../utils/clipboard';
+import CreatorWorkflowBar from '../components/youtube/CreatorWorkflowBar';
+import BatchPrefixPanel from '../components/youtube/BatchPrefixPanel';
+import ReelsBatchQueuePanel from '../components/sheets/ReelsBatchQueuePanel';
+import { useBatchPrefixMapping } from '../features/youtube/hooks/useBatchPrefixMapping';
+import { extractClipPrefix } from '../features/youtube/model/batchPrefix';
 import '../features/sheets/sheets.css';
+import '../features/youtube/creator-workflow.css';
 
 export default function SheetCopyPage({ sysSettings, onSharedFilterSaved }) {
   const {
@@ -57,6 +63,8 @@ export default function SheetCopyPage({ sysSettings, onSharedFilterSaved }) {
   const [copyFormat, setCopyFormat] = useState('tsv');
   const [copiedCell, setCopiedCell] = useState('');
   const [copyStatus, setCopyStatus] = useState('');
+  const [localReelsFiles, setLocalReelsFiles] = useState({});
+  const prefixMapping = useBatchPrefixMapping();
   const initialLoadRequestedRef = useRef(false);
   const worksheetRequestRef = useRef(0);
   const workStateHydratedRef = useRef(false);
@@ -263,6 +271,21 @@ export default function SheetCopyPage({ sysSettings, onSharedFilterSaved }) {
   };
 
   const visibleColumns = columns.filter((column) => visibleKeys.includes(column.key));
+  const allPersonKeys = useMemo(() => people.map(personKey), [people]);
+  const availablePeople = useMemo(
+    () => (selectedPeople.length ? allPersonKeys.filter((key) => selectedPeople.includes(key)) : allPersonKeys),
+    [allPersonKeys, selectedPeople]
+  );
+  const handleLocalReelsFilesMatched = (files) => {
+    setLocalReelsFiles((current) => {
+      const next = { ...current };
+      for (const file of files) {
+        const prefix = extractClipPrefix(file.name);
+        if (prefix) next[prefix] = file.name;
+      }
+      return next;
+    });
+  };
   const keyword = query.trim().toLocaleLowerCase('zh-TW');
   const displayDisabled = sourceStale || !sourceReady || loading;
   const candidateRows = sourceStale
@@ -333,6 +356,7 @@ export default function SheetCopyPage({ sysSettings, onSharedFilterSaved }) {
 
   return (
     <div className="section-gap sheet-copy-page">
+      <CreatorWorkflowBar activeStep="reels" prefixEntries={prefixMapping.entries} />
       <header className="page-header">
         <h1 className="sheet-copy-title">
           <FileSpreadsheet size={28} /> 試算表內容複製
@@ -397,6 +421,42 @@ export default function SheetCopyPage({ sysSettings, onSharedFilterSaved }) {
           {sharedFilterSaveError}
         </div>
       )}
+
+      <BatchPrefixPanel
+        mode="reels"
+        entries={prefixMapping.entries}
+        availablePeople={availablePeople}
+        localFileMap={localReelsFiles}
+        onLocalFilesMatched={handleLocalReelsFilesMatched}
+        onApplyPeopleFilter={(personKeys) => setSelectedPeople(personKeys)}
+        onUpsertPrefix={prefixMapping.upsertPrefix}
+        onAddManualPrefixes={prefixMapping.addManualPrefixes}
+        onImportFromNames={prefixMapping.importFromNames}
+        onBulkAssignPrefixes={prefixMapping.bulkAssignPrefixes}
+        onRemovePrefix={prefixMapping.removePrefix}
+        onClearAllPrefixes={() => {
+          setLocalReelsFiles({});
+          return prefixMapping.clearAllPrefixes();
+        }}
+        onRestoreEntries={prefixMapping.restoreEntries}
+        disabled={sourceStale || loading}
+        onNotify={(message) => setCopyStatus(message)}
+      />
+
+      <ReelsBatchQueuePanel
+        entries={prefixMapping.entries}
+        availablePeople={availablePeople}
+        rows={rows}
+        visibleColumns={visibleColumns}
+        localFileMap={localReelsFiles}
+        sourceReady={sourceReady}
+        sourceStale={sourceStale}
+        onUpsertPrefix={prefixMapping.upsertPrefix}
+        onToggleReelsDone={prefixMapping.toggleReelsDone}
+        onMarkReelsCopied={prefixMapping.markReelsCopied}
+        onResetReelsProgress={prefixMapping.resetReelsProgress}
+        onCopyStatus={setCopyStatus}
+      />
 
       <section className="glass-panel card-padding sheet-copy-display-panel">
         <div className="filter-panel-header">
