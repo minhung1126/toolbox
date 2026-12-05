@@ -13,8 +13,11 @@ import { useDraftPublishOperation } from '../hooks/useDraftPublishOperation';
 import { normalizeYoutubePlaylistInput } from '../model/playlistInput';
 import { getYoutubeAuthContext } from '../model/routing';
 import { currentDraftContext, loadPublishDraft, savePublishDraft } from '../model/draftPublishStorage';
+import CreatorWorkflowBar from '../../../components/youtube/CreatorWorkflowBar';
+import { useBatchPrefixMapping } from '../hooks/useBatchPrefixMapping';
 import '../youtube-shared.css';
 import '../draft-publish.css';
+import '../creator-workflow.css';
 
 export default function DraftPublishPage({ authUser, sysSettings, videoType = 'Video' }) {
   const account = authUser?.sub || authUser?.email || '';
@@ -49,6 +52,7 @@ function DraftEditor({ account, auth, videoType, sysSettings }) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [saved, setSaved] = useState(false);
   const [editingIndex, setEditingIndex] = useState(null);
+  const prefixMapping = useBatchPrefixMapping();
   const editingVideo = useMemo(
     () => (editingIndex === null || !draft ? null : draft.edits[editingIndex]),
     [draft, editingIndex]
@@ -292,6 +296,7 @@ function DraftEditor({ account, auth, videoType, sysSettings }) {
 
   return (
     <div className="section-gap draft-publish-page">
+      <CreatorWorkflowBar activeStep="staging" videoType={videoType} prefixEntries={prefixMapping.entries} />
       <header className="page-header">
         <p className="section-desc">② 編輯草稿並公開</p>
         <h1>{videoType} 編輯草稿並公開</h1>
@@ -563,7 +568,14 @@ function DraftEditor({ account, auth, videoType, sysSettings }) {
               確認編輯並公開
             </Button>
           </div>
-          {draft.result?.completed && <Link to={PATHS.youtubePublishCleanup}>前往清理 To-Post</Link>}
+          {draft.result?.completed && (
+            <div className="page-actions">
+              <Link to={PATHS.youtubePublishCleanup}>前往清理 To-Post</Link>
+              <Link to={videoType === 'Video' ? PATHS.youtubeShortsDrafts : PATHS.sheetCopy}>
+                {videoType === 'Video' ? '前往 Shorts 快速套用' : '前往 Reels／Sheet 文案'}
+              </Link>
+            </div>
+          )}
           <ConfirmDialog
             open={confirmOpen && !blocked}
             title={`確認編輯並公開 ${preview?.quota.write_calls || 0} 支影片？`}

@@ -87,6 +87,7 @@ class CreatorToolsPlugin(ToolPlugin):
         )
         account_state_store.register_work_state_keys(
             [
+                "creator_batch_prefixes",
                 "youtube_publish_cleaner",
                 "youtube_draft_video",
                 "youtube_draft_shorts",

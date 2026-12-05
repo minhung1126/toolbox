@@ -14,6 +14,16 @@ import SourceLinkInput from '../components/SourceLinkInput';
 import { personLabel } from '../features/sheets/model/personOptions';
 import { normalizeSpreadsheetInput } from '../features/sheets/model/spreadsheetInput';
 import TeamPersonFilterPanel from '../components/TeamPersonFilterPanel';
+import CreatorWorkflowBar from '../components/youtube/CreatorWorkflowBar';
+import BatchPrefixPanel from '../components/youtube/BatchPrefixPanel';
+import { useBatchPrefixMapping } from '../features/youtube/hooks/useBatchPrefixMapping';
+import {
+  applyPrefixesToVideos,
+  extractClipPrefix,
+  formatDurationSeconds,
+  matchesVideoFormatFilter,
+} from '../features/youtube/model/batchPrefix';
+import '../features/youtube/creator-workflow.css';
 import { YOUTUBE_COPY, formatVideoCount, formatVideoId } from '../utils/youtubeCopy';
 import { normalizeYoutubePlaylistInput } from '../features/youtube/model/playlistInput';
 import { youtubeRoutingReasonLabel } from '../features/youtube/model/routing';
@@ -76,8 +86,11 @@ function BatchUpdateEditor({ sysSettings, authUser, onSharedFilterSaved, videoTy
   const prepareController = useRef(null);
   const mounted = useRef(true);
   const [editFilter, setEditFilter] = useState('all');
+  const [formatFilter, setFormatFilter] = useState('all');
   const [includeUnknown, setIncludeUnknown] = useState(true);
   const [videoQuery, setVideoQuery] = useState('');
+  const prefixMapping = useBatchPrefixMapping();
+  const lastAutoAppliedVideosRef = useRef(null);
   const {
     youtubeConnected,
     workStateError,
@@ -154,7 +167,11 @@ function BatchUpdateEditor({ sysSettings, authUser, onSharedFilterSaved, videoTy
     channel,
     videos.map((video) => video.video_id)
   );
-  const filteredVideos = videos.filter((video) => {
+  const scopedVideos = useMemo(
+    () => videos.filter((video) => matchesVideoFormatFilter(video, formatFilter)),
+    [formatFilter, videos]
+  );
+  const filteredVideos = scopedVideos.filter((video) => {
     const status = editHistory.statuses[video.video_id] || 'unknown';
     return (
       (editFilter === 'all' || !editHistory.loading) &&
@@ -266,8 +283,58 @@ function BatchUpdateEditor({ sysSettings, authUser, onSharedFilterSaved, videoTy
       }
     }
   };
+  useEffect(() => {
+    if (!videos.length) {
+      lastAutoAppliedVideosRef.current = null;
+      return;
+    }
+    if (prefixMapping.autoApplyOnLoad && !prefixMapping.entries.length) return;
+    if (lastAutoAppliedVideosRef.current === videos) return;
+    lastAutoAppliedVideosRef.current = videos;
+    if (!prefixMapping.autoApplyOnLoad || !prefixMapping.entries.length) return;
+    const result = applyPrefixesToVideos(scopedVideos, assignments, prefixMapping.entries, {
+      onlyUnassigned: true,
+    });
+    if (result.changedCount > 0) {
+      setAssignments(result.assignments);
+      toast.success(`已依本批前綴自動套用 ${result.changedCount} 支影片的人物`);
+    }
+  }, [assignments, prefixMapping.autoApplyOnLoad, prefixMapping.entries, scopedVideos, setAssignments, toast, videos]);
+
+  const handleApplyPrefixesToVideos = ({ onlyUnassigned = false } = {}) => {
+    const result = applyPrefixesToVideos(scopedVideos, assignments, prefixMapping.entries, { onlyUnassigned });
+    if (!result.matchedCount) {
+      toast.warning('目前範圍內的影片沒有符合的已對應前綴');
+      return;
+    }
+    setAssignments(result.assignments);
+    toast.success(`已依前綴套用到 ${result.matchedCount} 支影片（更新 ${result.changedCount} 支），尚未送出`);
+  };
+
+  const handleVideoPersonChange = (video, person) => {
+    setAssignments((current) => ({ ...current, [video.video_id]: person }));
+    if (prefixMapping.syncFromVideoAssign && person && person !== '不編輯') {
+      prefixMapping.recordVideoAssignments([video], { [video.video_id]: person });
+    }
+  };
+
+  const handleBulkAssignmentApply = () => {
+    const targetVideos = videos.filter((video) => selectedVideoIds.includes(video.video_id));
+    const selectedPerson = bulkPerson;
+    applyBulkAssignment();
+    if (prefixMapping.syncFromVideoAssign && targetVideos.length && selectedPerson && selectedPerson !== '不編輯') {
+      const patch = Object.fromEntries(targetVideos.map((video) => [video.video_id, selectedPerson]));
+      prefixMapping.recordVideoAssignments(targetVideos, patch);
+    }
+  };
+
   return (
     <div className="section-gap batch-update-page">
+      <CreatorWorkflowBar
+        activeStep={videoType === 'Shorts' ? 'shorts' : 'video'}
+        videoType={videoType}
+        prefixEntries={prefixMapping.entries}
+      />
       <ConfirmDialog
         open={rebuildOpen}
         title="重建發布前暫存？"
@@ -437,6 +504,28 @@ function BatchUpdateEditor({ sysSettings, authUser, onSharedFilterSaved, videoTy
         description="可跨團體選取人物；未選人物時，影片人物選單顯示全部可用人物。"
       />
 
+      <BatchPrefixPanel
+        mode="youtube"
+        entries={prefixMapping.entries}
+        availablePeople={availablePeople}
+        videos={scopedVideos}
+        assignments={assignments}
+        onApplyToVideos={handleApplyPrefixesToVideos}
+        onUpsertPrefix={prefixMapping.upsertPrefix}
+        onAddManualPrefixes={prefixMapping.addManualPrefixes}
+        onImportFromNames={prefixMapping.importFromNames}
+        onBulkAssignPrefixes={prefixMapping.bulkAssignPrefixes}
+        onRemovePrefix={prefixMapping.removePrefix}
+        onClearAllPrefixes={prefixMapping.clearAllPrefixes}
+        onRestoreEntries={prefixMapping.restoreEntries}
+        syncFromVideoAssign={prefixMapping.syncFromVideoAssign}
+        onSyncFromVideoAssignChange={prefixMapping.setSyncFromVideoAssign}
+        autoApplyOnLoad={prefixMapping.autoApplyOnLoad}
+        onAutoApplyOnLoadChange={prefixMapping.setAutoApplyOnLoad}
+        disabled={workflowBusy}
+        onNotify={(message, tone = 'info') => toast[tone]?.(message)}
+      />
+
       <div className="glass-panel card-padding random-preview-panel card-stack">
         <div className="action-bar">
           <div>
@@ -538,6 +627,20 @@ function BatchUpdateEditor({ sysSettings, authUser, onSharedFilterSaved, videoTy
                 </select>
               </label>
               <label className="form-group">
+                <span className="form-label">版本／片長篩選</span>
+                <select
+                  className="form-select"
+                  value={formatFilter}
+                  onChange={(event) => setFormatFilter(event.target.value)}
+                >
+                  <option value="all">全部版本</option>
+                  <option value="exclude_shorts_tag">排除標題含 Shorts／直式</option>
+                  <option value="only_shorts_tag">僅顯示標題含 Shorts／直式</option>
+                  <option value="over_60s">大於 60 秒（正片）</option>
+                  <option value="60s_or_less">60 秒內（Shorts）</option>
+                </select>
+              </label>
+              <label className="form-group">
                 <span className="form-label">搜尋影片</span>
                 <input
                   className="form-input"
@@ -607,7 +710,7 @@ function BatchUpdateEditor({ sysSettings, authUser, onSharedFilterSaved, videoTy
               <Button
                 variant="primary"
                 className="btn btn-primary"
-                onClick={applyBulkAssignment}
+                onClick={handleBulkAssignmentApply}
                 disabled={workflowBusy || !selectedVideoIds.length || !bulkPerson}
               >
                 套用到已勾選影片
@@ -647,6 +750,16 @@ function BatchUpdateEditor({ sysSettings, authUser, onSharedFilterSaved, videoTy
                 <div className="video-card-copy">
                   <h4>{video.title || '無標題影片'}</h4>
                   <p>{formatVideoId(video.video_id)}</p>
+                  {(extractClipPrefix(video.title || '') || formatDurationSeconds(video.duration_seconds)) && (
+                    <div className="video-card-meta-badges">
+                      {extractClipPrefix(video.title || '') && (
+                        <span className="batch-prefix-code">{extractClipPrefix(video.title || '')}</span>
+                      )}
+                      {formatDurationSeconds(video.duration_seconds) && (
+                        <span className="badge badge-info">{formatDurationSeconds(video.duration_seconds)}</span>
+                      )}
+                    </div>
+                  )}
                   <p>
                     {editHistory.loading
                       ? '套用狀態讀取中…'
@@ -659,7 +772,7 @@ function BatchUpdateEditor({ sysSettings, authUser, onSharedFilterSaved, videoTy
                     className="form-select"
                     value={assignments[video.video_id] || '不編輯'}
                     disabled={workflowBusy}
-                    onChange={(e) => setAssignments((current) => ({ ...current, [video.video_id]: e.target.value }))}
+                    onChange={(e) => handleVideoPersonChange(video, e.target.value)}
                   >
                     <option value="不編輯">不編輯（略過）</option>
                     {[

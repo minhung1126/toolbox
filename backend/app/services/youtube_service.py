@@ -1,4 +1,5 @@
 import logging
+import re
 from http.client import HTTPException as HTTPTransportError
 from time import sleep
 from typing import Any, Dict, List, Optional, Tuple
@@ -15,6 +16,29 @@ logger = logging.getLogger(__name__)
 MAX_PLAYLIST_ITEMS = 5_000
 MAX_VIDEO_IDS = 5_000
 PLAYLIST_CLEANUP_RETRY_DELAYS = (0.5, 1.0)
+_ISO8601_DURATION_RE = re.compile(
+    r"^P(?:(?P<days>\d+)D)?(?:T(?:(?P<hours>\d+)H)?(?:(?P<minutes>\d+)M)?(?:(?P<seconds>\d+)S)?)?$"
+)
+
+
+def parse_iso8601_duration_seconds(value: Any) -> Optional[int]:
+    """Parse a YouTube ISO-8601 duration string (e.g. PT1M30S) into whole seconds."""
+    if not isinstance(value, str):
+        return None
+    raw = value.strip()
+    if not raw or raw == "P" or raw == "PT":
+        return None
+    match = _ISO8601_DURATION_RE.match(raw)
+    if not match:
+        return None
+    groups = match.groupdict()
+    if not any(groups.values()):
+        return None
+    days = int(groups["days"] or 0)
+    hours = int(groups["hours"] or 0)
+    minutes = int(groups["minutes"] or 0)
+    seconds = int(groups["seconds"] or 0)
+    return days * 86400 + hours * 3600 + minutes * 60 + seconds
 
 
 def get_youtube_service(context: YouTubeRequestContext):
@@ -151,6 +175,7 @@ def _api_playlist_preview(context: YouTubeRequestContext, playlist_id: str) -> L
         video_id = item.get("contentDetails", {}).get("videoId")
         detail = details_map.get(video_id, {})
         snippet = detail.get("snippet", item.get("snippet", {}))
+        content_details = detail.get("contentDetails") or {}
         title = snippet.get("localized", {}).get("title") or snippet.get("title", "")
         privacy_status = str((detail.get("status") or {}).get("privacyStatus") or "").strip().lower() or "unknown"
         parsed_videos.append(
@@ -163,6 +188,7 @@ def _api_playlist_preview(context: YouTubeRequestContext, playlist_id: str) -> L
                 "thumbnail_url": _snippet_thumbnail(snippet, video_id),
                 "published_at": snippet.get("publishedAt", ""),
                 "category_id": snippet.get("categoryId", ""),
+                "duration_seconds": parse_iso8601_duration_seconds(content_details.get("duration")),
                 "privacy_status": privacy_status,
             }
         )

@@ -55,7 +55,7 @@ class SheetsToolsPlugin(ToolPlugin):
         account_state_store = app.state.account_state_store
 
         account_state_store.register_setting_keys(["default_spreadsheet_id"])
-        account_state_store.register_work_state_keys(["sheet_copy"])
+        account_state_store.register_work_state_keys(["sheet_copy", "creator_batch_prefixes"])
 
     async def on_shutdown(self, app: FastAPI) -> None:
         pass

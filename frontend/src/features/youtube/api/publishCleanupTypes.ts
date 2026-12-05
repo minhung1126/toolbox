@@ -1,8 +1,10 @@
 export interface PublishCleanupVideo {
   video_id: string;
+  playlist_item_id?: string;
   title?: string;
   description?: string;
   published_at?: string;
+  duration_seconds?: number | null;
   privacy_status?: string;
   [field: string]: unknown;
 }
