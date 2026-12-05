@@ -45,6 +45,7 @@ async function setupPrefixWorkflowBackend(page: Page) {
     },
     '/api/v1/sheets/metadata': {
       spreadsheet_id: 'sheet-prefix',
+      spreadsheet_title: 'Prefix Workflow Fixture',
       worksheets: [
         { title: 'Youtube Video', columns: ['Youtube Title', 'Youtube Description'] },
         { title: 'Youtube Shorts', columns: ['Shorts Title', 'Shorts Description'] },
